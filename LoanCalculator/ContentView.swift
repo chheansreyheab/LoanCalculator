@@ -2,20 +2,60 @@
 //  ContentView.swift
 //  LoanCalculator
 //
-//  Created by Chhean Sreyheab on 13/7/26.
+//  Root tab navigation.
 //
 
 import SwiftUI
 
 struct ContentView: View {
+    @State private var selectedTab = 0
+    @StateObject private var store = LoanStore()
+    @AppStorage("darkMode") private var darkMode = true
+
+    init() {
+        // Style the bottom tab bar to match the dark theme.
+        let appearance = UITabBarAppearance()
+        appearance.configureWithOpaqueBackground()
+        appearance.backgroundColor = UIColor(Palette.card)
+
+        let itemAppearance = UITabBarItemAppearance()
+        let selected = UIColor(Palette.accent)
+        let unselected = UIColor(Palette.textSecondary)
+        itemAppearance.selected.iconColor = selected
+        itemAppearance.selected.titleTextAttributes = [.foregroundColor: selected]
+        itemAppearance.normal.iconColor = unselected
+        itemAppearance.normal.titleTextAttributes = [.foregroundColor: unselected]
+        appearance.stackedLayoutAppearance = itemAppearance
+        appearance.inlineLayoutAppearance = itemAppearance
+        appearance.compactInlineLayoutAppearance = itemAppearance
+
+        UITabBar.appearance().standardAppearance = appearance
+        UITabBar.appearance().scrollEdgeAppearance = appearance
+    }
+
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        TabView(selection: $selectedTab) {
+            LoanCalculatorView()
+                .tag(0)
+                .tabItem {
+                    Label("Calculator", systemImage: "plus.forwardslash.minus")
+                }
+
+            LoansView()
+                .tag(1)
+                .tabItem {
+                    Label("Loans", systemImage: "creditcard.fill")
+                }
+
+            SettingsView()
+                .tag(2)
+                .tabItem {
+                    Label("Settings", systemImage: "gearshape.fill")
+                }
         }
-        .padding()
+        .tint(Palette.accent)
+        .preferredColorScheme(darkMode ? .dark : .light)
+        .environmentObject(store)
     }
 }
 
