@@ -1,18 +1,16 @@
-//
-//  LoanCalculatorView.swift
-//  LoanCalculator
-//
-//  Monthly payment calculator.
-//
 
 import SwiftUI
 
 private struct LoanResult {
+    let monthlyLabel: String
     let monthlyPayment: String
+    let monthlyNote: String?
     let principal: String
     let totalInterest: String
     let totalPayment: String
 }
+
+private enum CalcField: Hashable { case amount, term, rate }
 
 struct LoanCalculatorView: View {
     @EnvironmentObject private var store: LoanStore
@@ -20,10 +18,12 @@ struct LoanCalculatorView: View {
     @State private var interestRate = ""
     @State private var loanTermYears = ""
     @State private var result: LoanResult?
+    @State private var repaymentType: RepaymentType = .fixed
     @State private var showError = false
     @State private var showSaveDialog = false
     @State private var saveName = ""
     @State private var showSavedToast = false
+    @FocusState private var focusedField: CalcField?
 
     var body: some View {
         ZStack {
@@ -48,7 +48,12 @@ struct LoanCalculatorView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 32)
                 .padding(.bottom, 16)
+                // Tapping empty space (gaps, background) dismisses the keyboard.
+                // Text fields and buttons handle their own taps and take priority.
+                .contentShape(Rectangle())
+                .onTapGesture { focusedField = nil }
             }
+            .scrollDismissesKeyboard(.interactively)
 
             if showSavedToast {
                 VStack {
@@ -98,7 +103,7 @@ struct LoanCalculatorView: View {
             let rate = Double(interestRate),
             let years = Int(loanTermYears)
         else { return }
-        store.add(name: saveName, amount: amount, rate: rate, years: years)
+        store.add(name: saveName, amount: amount, rate: rate, years: years, type: repaymentType)
         withAnimation { showSavedToast = true }
         Task {
             try? await Task.sleep(for: .seconds(1.6))
@@ -111,30 +116,29 @@ struct LoanCalculatorView: View {
             Text("Loan Calculator")
                 .font(.system(size: 28, weight: .bold))
                 .foregroundStyle(Palette.textPrimary)
-            Text("Estimate your monthly payments")
-                .font(.system(size: 14))
-                .foregroundStyle(Palette.textSecondary)
+        
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var inputCard: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Loan Details")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Palette.textPrimary)
 
-            LoanInputField(label: "Loan Amount", text: $loanAmount,
-                           prefix: "$", placeholder: "0.00")
-            LoanInputField(label: "Annual Interest Rate", text: $interestRate,
-                           suffix: "%", placeholder: "0.00")
-            LoanInputField(label: "Loan Term", text: $loanTermYears,
-                           suffix: "years", placeholder: "0", keyboard: .numberPad)
+            LoanInputField(label: "Amount", text: $loanAmount,
+                           prefix: "", placeholder: "0",
+                           field: .amount, focus: $focusedField)
+            HStack(alignment: .center, spacing: 16){
+
+                LoanInputField(label: "Loan Term", text: $loanTermYears,
+                               suffix: "years", placeholder: "0", keyboard: .numberPad,
+                               field: .term, focus: $focusedField)
+                LoanInputField(label: "Interest Rate", text: $interestRate,
+                               suffix: "%", placeholder: "0",
+                               field: .rate, focus: $focusedField)
+            }
+            LoanRepaymentType(type: $repaymentType)
         }
-        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.card)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
     }
 
     private var calculateButton: some View {
@@ -151,12 +155,17 @@ struct LoanCalculatorView: View {
 
     private func monthlyHighlight(_ r: LoanResult) -> some View {
         VStack(spacing: 6) {
-            Text("Monthly Payment")
+            Text(r.monthlyLabel)
                 .font(.system(size: 14))
                 .foregroundStyle(.white.opacity(0.85))
             Text(r.monthlyPayment)
                 .font(.system(size: 36, weight: .bold))
                 .foregroundStyle(.white)
+            if let note = r.monthlyNote {
+                Text(note)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(24)
@@ -173,6 +182,8 @@ struct LoanCalculatorView: View {
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(Palette.textPrimary)
             SummaryRow(label: "Principal Amount", value: r.principal)
+            Divider().overlay(Palette.surface)
+            SummaryRow(label: "Repayment Type", value: repaymentType.label)
             Divider().overlay(Palette.surface)
             SummaryRow(label: "Total Interest", value: r.totalInterest,
                        valueColor: Palette.categoryOrange)
@@ -201,23 +212,114 @@ struct LoanCalculatorView: View {
             let amount = Double(loanAmount),
             let annualRate = Double(interestRate),
             let years = Int(loanTermYears),
-            let monthly = Finance.monthlyPayment(amount: amount, annualRate: annualRate, years: years)
+            let b = Finance.breakdown(amount: amount, annualRate: annualRate,
+                                      years: years, type: repaymentType)
         else {
             result = nil
             showError = true
             return
         }
 
-        let totalPayment = monthly * Double(years * 12)
-        let totalInterest = totalPayment - amount
+        let label = b.isLevel ? "Monthly Payment" : "First Monthly Payment"
+        let note = b.isLevel
+            ? nil
+            : "Decreases to \(CurrencyFormat.string(from: b.lastPayment)) by the final month"
 
         showError = false
         result = LoanResult(
-            monthlyPayment: CurrencyFormat.string(from: monthly),
+            monthlyLabel: label,
+            monthlyPayment: CurrencyFormat.string(from: b.firstPayment),
+            monthlyNote: note,
             principal: CurrencyFormat.string(from: amount),
-            totalInterest: CurrencyFormat.string(from: totalInterest),
-            totalPayment: CurrencyFormat.string(from: totalPayment)
+            totalInterest: CurrencyFormat.string(from: b.totalInterest),
+            totalPayment: CurrencyFormat.string(from: b.totalPayment)
         )
+    }
+}
+private struct LoanRepaymentType: View {
+    @Binding var type: RepaymentType
+    @State private var showInfo = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Text("Repayment Type")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Palette.textPrimary)
+                Button { showInfo = true } label: {
+                    Image(systemName: "questionmark.circle")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Palette.accent)
+                }
+                .frame(width: 20, height: 20)
+            }
+            HStack(spacing: 4) {
+                ForEach(RepaymentType.allCases) { option in
+                    let selected = option == type
+                    Text(option.label)
+                        .font(.system(size: 14, weight: selected ? .medium : .regular))
+                        .foregroundStyle(selected
+                                         ? Palette.textPrimary
+                                         : Palette.textPrimary.opacity(0.5))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(selected ? Palette.background : Color.clear)
+                        .clipShape(Capsule())
+                        .contentShape(Capsule())
+                        .onTapGesture {
+                            withAnimation(.easeInOut(duration: 0.15)) { type = option }
+                        }
+                }
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 8)
+            .background(Palette.card)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .sheet(isPresented: $showInfo) {
+            RepaymentTypeInfoSheet()
+                .presentationDetents([.height(380)])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Palette.background)
+        }
+    }
+}
+
+private struct RepaymentTypeInfoSheet: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            ForEach(RepaymentType.allCases) { type in
+                RepaymentInfoCard(type: type)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+private struct RepaymentInfoCard: View {
+    let type: RepaymentType
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(type.question)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Palette.textPrimary)
+            HStack(spacing: 8) {
+                Capsule()
+                    .fill(Palette.accent)
+                    .frame(width: 3, height: 16)
+                Text(type.headline)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Palette.textPrimary)
+            }
+            Text(type.detail)
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.textSecondary)
+        }
+        .background(Palette.card)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 }
 
@@ -228,35 +330,46 @@ private struct LoanInputField: View {
     var suffix: String? = nil
     var placeholder: String = ""
     var keyboard: UIKeyboardType = .decimalPad
+    let field: CalcField
+    @FocusState.Binding var focus: CalcField?
+
+    private var isFocused: Bool { focus == field }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Palette.textSecondary)
+                .foregroundStyle(isFocused ? Palette.accent : Palette.textSecondary)
 
             HStack(spacing: 4) {
                 if let prefix {
-                    Text(prefix).foregroundStyle(Palette.textSecondary)
+                    Text(prefix)
+                        .foregroundStyle(isFocused ? Palette.accent : Palette.textSecondary)
                 }
                 TextField("", text: $text, prompt:
                     Text(placeholder).foregroundStyle(Palette.textSecondary.opacity(0.5)))
                     .keyboardType(keyboard)
                     .foregroundStyle(Palette.textPrimary)
                     .tint(Palette.accent)
+                    .focused($focus, equals: field)
                 if let suffix {
-                    Text(suffix).foregroundStyle(Palette.textSecondary)
+                    Text(suffix)
+                        .foregroundStyle(isFocused ? Palette.accent : Palette.textSecondary)
                 }
             }
             .padding(.horizontal, 14)
             .frame(height: 52)
-            .background(Palette.surface)
+            .background(Palette.card)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
-                    .stroke(Palette.border, lineWidth: 1)
+                    .stroke(isFocused ? Palette.accent : Color.clear, lineWidth: 1.5)
             )
+      
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .onTapGesture { focus = field }
         }
+        .animation(.easeInOut(duration: 0.15), value: isFocused)
     }
 }
 

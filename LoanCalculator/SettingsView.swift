@@ -11,6 +11,7 @@ struct SettingsView: View {
     @AppStorage("darkMode") private var darkMode = true
     @State private var notifications = true
     private let currency = "USD"
+    private let lang = "English"
 
     var body: some View {
         ZStack {
@@ -31,17 +32,19 @@ struct SettingsView: View {
                         ToggleSettingRow(icon: "bell.fill", iconColor: Palette.categoryBlue,
                                          label: "Payment Reminders", isOn: $notifications)
                         SettingsDivider()
-                        InfoSettingRow(icon: "dollarsign", iconColor: Palette.categoryGreen,
-                                       label: "Default Currency", value: currency)
+                        /*InfoSettingRow(icon: "dollarsign", iconColor: Palette.categoryGreen,
+                                       label: "Default Currency", value: currency)*/
+                        InfoSettingRow(icon: "globe", iconColor: Palette.categoryGreen,
+                                       label: "Language", value: lang)
                     }
 
-                    SettingsSection(title: "Calculation") {
+                    /*SettingsSection(title: "Calculation") {
                         InfoSettingRow(icon: "percent", iconColor: Palette.categoryOrange,
                                        label: "Rate Type", value: "Annual")
                         SettingsDivider()
                         InfoSettingRow(icon: "calendar", iconColor: Palette.categoryAmber,
                                        label: "Compounding", value: "Monthly")
-                    }
+                    }*/
 
                     SettingsSection(title: "About") {
                         InfoSettingRow(icon: "info.circle.fill", iconColor: Palette.textSecondary,

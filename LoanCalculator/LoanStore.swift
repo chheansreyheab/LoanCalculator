@@ -14,17 +14,42 @@ struct Loan: Identifiable, Codable, Equatable {
     var amount: Double
     var rate: Double
     var termYears: Int
-    /// 24-bit RGB used for the status dot / accent.
+    var repaymentType: RepaymentType
     var colorHex: UInt32
 
+    init(id: UUID = UUID(), name: String, amount: Double, rate: Double,
+         termYears: Int, repaymentType: RepaymentType = .fixed, colorHex: UInt32) {
+        self.id = id
+        self.name = name
+        self.amount = amount
+        self.rate = rate
+        self.termYears = termYears
+        self.repaymentType = repaymentType
+        self.colorHex = colorHex
+    }
+
+    // Backward-compatible: loans saved before repaymentType existed default to reducing.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        amount = try c.decode(Double.self, forKey: .amount)
+        rate = try c.decode(Double.self, forKey: .rate)
+        termYears = try c.decode(Int.self, forKey: .termYears)
+        repaymentType = try c.decodeIfPresent(RepaymentType.self, forKey: .repaymentType) ?? .fixed
+        colorHex = try c.decode(UInt32.self, forKey: .colorHex)
+    }
+
     var monthly: Double {
-        Finance.monthlyPayment(amount: amount, annualRate: rate, years: termYears) ?? 0
+        Finance.monthlyPayment(amount: amount, annualRate: rate,
+                               years: termYears, type: repaymentType) ?? 0
     }
 
     var statusColor: Color { Color(hex: colorHex) }
     var amountText: String { Finance.shortCurrency(amount) }
     var rateText: String { Finance.rateString(rate) }
     var termText: String { Finance.termString(termYears) }
+    var typeText: String { repaymentType.label }
     var monthlyText: String { "\(Finance.shortCurrency(monthly))/mo" }
 }
 
@@ -46,19 +71,21 @@ final class LoanStore: ObservableObject {
            let decoded = try? JSONDecoder().decode([Loan].self, from: data) {
             loans = decoded
         } else {
-            loans = LoanStore.seed
+            loans = []
         }
     }
 
     var totalDebt: Double { loans.reduce(0) { $0 + $1.amount } }
     var monthlyDue: Double { loans.reduce(0) { $0 + $1.monthly } }
 
-    func add(name: String, amount: Double, rate: Double, years: Int) {
+    func add(name: String, amount: Double, rate: Double, years: Int,
+             type: RepaymentType) {
         let color = LoanStore.cycle[loans.count % LoanStore.cycle.count]
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         loans.append(
             Loan(name: trimmed.isEmpty ? "Untitled Loan" : trimmed,
-                 amount: amount, rate: rate, termYears: years, colorHex: color)
+                 amount: amount, rate: rate, termYears: years,
+                 repaymentType: type, colorHex: color)
         )
     }
 
@@ -71,11 +98,4 @@ final class LoanStore: ObservableObject {
             UserDefaults.standard.set(data, forKey: key)
         }
     }
-
-    /// Sample loans shown on first launch.
-    private static let seed: [Loan] = [
-        Loan(name: "Home Mortgage", amount: 320_000, rate: 6.5, termYears: 30, colorHex: 0x4CAF50),
-        Loan(name: "Car Loan",      amount: 28_500,  rate: 4.9, termYears: 5,  colorHex: 0x4FC3F7),
-        Loan(name: "Personal Loan", amount: 12_000,  rate: 8.2, termYears: 3,  colorHex: 0xFF7043),
-    ]
 }

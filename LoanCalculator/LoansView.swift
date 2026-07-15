@@ -1,15 +1,9 @@
-//
-//  LoansView.swift
-//  LoanCalculator
-//
-//  List of tracked loans, backed by LoanStore.
-//
 
 import SwiftUI
 
 struct LoansView: View {
     @EnvironmentObject private var store: LoanStore
-    @State private var showingAdd = false
+    @Binding var selectedTab: Int
 
     var body: some View {
         ZStack {
@@ -41,11 +35,6 @@ struct LoansView: View {
             }
             .padding(.top, 32)
         }
-        .sheet(isPresented: $showingAdd) {
-            AddLoanView { name, amount, rate, years in
-                store.add(name: name, amount: amount, rate: rate, years: years)
-            }
-        }
     }
 
     private var header: some View {
@@ -59,7 +48,7 @@ struct LoansView: View {
                     .foregroundStyle(Palette.textSecondary)
             }
             Spacer()
-            Button(action: { showingAdd = true }) {
+            Button(action: { selectedTab = 0 }) {
                 Image(systemName: "plus")
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Palette.onAccent)
@@ -80,7 +69,7 @@ struct LoansView: View {
                 Text("No loans yet")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Palette.textSecondary)
-                Text("Tap + to add one, or save from the Calculator.")
+                Text("Tap + to open the Calculator and save a loan.")
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.textSecondary.opacity(0.7))
                     .multilineTextAlignment(.center)
@@ -143,6 +132,7 @@ private struct LoanCard: View {
                     LoanTag(text: loan.amountText)
                     LoanTag(text: loan.rateText)
                     LoanTag(text: loan.termText)
+                    LoanTag(text: loan.typeText)
                 }
             }
             Spacer(minLength: 8)
@@ -172,5 +162,5 @@ private struct LoanTag: View {
 }
 
 #Preview {
-    LoansView().environmentObject(LoanStore())
+    LoansView(selectedTab: .constant(1)).environmentObject(LoanStore())
 }

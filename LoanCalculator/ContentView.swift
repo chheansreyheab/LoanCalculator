@@ -10,7 +10,7 @@ import SwiftUI
 struct ContentView: View {
     @State private var selectedTab = 0
     @StateObject private var store = LoanStore()
-    @AppStorage("darkMode") private var darkMode = true
+    @AppStorage("darkMode") private var darkMode = false
 
     init() {
         // Style the bottom tab bar to match the dark theme.
@@ -41,10 +41,10 @@ struct ContentView: View {
                     Label("Calculator", systemImage: "plus.forwardslash.minus")
                 }
 
-            LoansView()
+            LoansView(selectedTab: $selectedTab)
                 .tag(1)
                 .tabItem {
-                    Label("Loans", systemImage: "creditcard.fill")
+                    Label("Loans", systemImage: "rectangle.stack")
                 }
 
             SettingsView()
