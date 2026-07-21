@@ -1,13 +1,6 @@
-//
-//  Finance.swift
-//  LoanCalculator
-//
-//  Shared loan math and number formatting.
-//
 
 import Foundation
 
-/// How interest is charged over the life of the loan.
 enum RepaymentType: String, Codable, CaseIterable, Identifiable {
     /// Equal installments: the same amount is paid every month (amortizing / EMI).
     case fixed
@@ -52,19 +45,16 @@ enum RepaymentType: String, Codable, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .fixed:
-            return "You pay the same amount every month for the whole term. Each payment covers interest on the remaining balance plus principal — early payments are mostly interest, later ones mostly principal."
+            return "You pay the smae amount each minth until the loan is fully paid off. Easy to budget since you always know what's coming out of your paycheck."
         case .reducing:
-            return "You repay an equal share of the principal each month plus interest on what's left. Payments start higher and fall as the balance drops, so you pay less interest overall."
+            return "Your payment decreases each month as your rermaining balance shriniks. You'll pay less interest overall, but the early months cost more."
         }
     }
 }
 
 /// Full payment breakdown for a loan under the given repayment method.
 struct LoanBreakdown {
-    /// Headline monthly payment. For `.fixed` this is the level installment;
-    /// for `.reducing` it is the (highest) first-month payment.
     let firstPayment: Double
-    /// Final month's payment. Equals `firstPayment` for `.fixed`.
     let lastPayment: Double
     let totalInterest: Double
     let totalPayment: Double

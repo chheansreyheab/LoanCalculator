@@ -3,58 +3,52 @@ import SwiftUI
 
 struct LoansView: View {
     @EnvironmentObject private var store: LoanStore
-    @Binding var selectedTab: Int
+    @Binding var selection: AppTab
+    @State private var selectedLoan: Loan?
 
     var body: some View {
-        ZStack {
-            Palette.background.ignoresSafeArea()
+        NavigationStack {
+            ZStack {
+                Palette.background.ignoresSafeArea()
 
-            VStack(alignment: .leading, spacing: 0) {
-                header
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(store.loans.count) active loans")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Palette.textSecondary)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 16)
+
+                    HStack(spacing: 12) {
+                        SummaryCard(label: "Total Debt",
+                                    value: Finance.shortCurrency(store.totalDebt),
+                                    color: Palette.categoryOrange)
+                        SummaryCard(label: "Monthly Due",
+                                    value: Finance.shortCurrency(store.monthlyDue),
+                                    color: Palette.accent)
+                    }
                     .padding(.horizontal, 20)
                     .padding(.bottom, 20)
 
-                HStack(spacing: 12) {
-                    SummaryCard(label: "Total Debt",
-                                value: Finance.shortCurrency(store.totalDebt),
-                                color: Palette.categoryOrange)
-                    SummaryCard(label: "Monthly Due",
-                                value: Finance.shortCurrency(store.monthlyDue),
-                                color: Palette.accent)
+                    Text("Loan List")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Palette.textPrimary)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 12)
+
+                    loanList
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 20)
-
-                Text("Loan List")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Palette.textPrimary)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 12)
-
-                loanList
+                .padding(.top, 8)
             }
-            .padding(.top, 32)
-        }
-    }
-
-    private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("My Loans")
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(Palette.textPrimary)
-                Text("\(store.loans.count) active loans")
-                    .font(.system(size: 14))
-                    .foregroundStyle(Palette.textSecondary)
+            .navigationTitle(AppTab.loans.navigationTitle)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { selection = .calculator } label: {
+                        Image(systemName: "plus")
+                    }
+                }
             }
-            Spacer()
-            Button(action: { selectedTab = 0 }) {
-                Image(systemName: "plus")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Palette.onAccent)
-                    .frame(width: 48, height: 48)
-                    .background(Palette.accent)
-                    .clipShape(Circle())
+            .navigationDestination(item: $selectedLoan) { loan in
+                LoanDetailView(loan: loan)
             }
         }
     }
@@ -80,11 +74,20 @@ struct LoansView: View {
             List {
                 ForEach(store.loans) { loan in
                     LoanCard(loan: loan)
+                        .contentShape(Rectangle())
+                        .onTapGesture { selectedLoan = loan }
                         .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            Button(role: .destructive) {
+                                store.delete(loan)
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .tint(Palette.error)
+                        }
                 }
-                .onDelete { store.delete(at: $0) }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -132,8 +135,8 @@ private struct LoanCard: View {
                     LoanTag(text: loan.amountText)
                     LoanTag(text: loan.rateText)
                     LoanTag(text: loan.termText)
-                    LoanTag(text: loan.typeText)
                 }
+                .lineLimit(1)
             }
             Spacer(minLength: 8)
             Text(loan.monthlyText)
@@ -162,5 +165,5 @@ private struct LoanTag: View {
 }
 
 #Preview {
-    LoansView(selectedTab: .constant(1)).environmentObject(LoanStore())
+    LoansView(selection: .constant(.loans)).environmentObject(LoanStore())
 }

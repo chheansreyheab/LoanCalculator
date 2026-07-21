@@ -8,7 +8,7 @@
 import SwiftUI
 import Combine
 
-struct Loan: Identifiable, Codable, Equatable {
+struct Loan: Identifiable, Codable, Equatable, Hashable {
     var id = UUID()
     var name: String
     var amount: Double
@@ -61,7 +61,6 @@ final class LoanStore: ObservableObject {
 
     private let key = "loans.v1"
 
-    /// Palette cycled through when assigning a color to a new loan.
     private static let cycle: [UInt32] = [
         0x4CAF50, 0x4FC3F7, 0xFF7043, 0x6C63FF, 0xFFB74D,
     ]
@@ -89,8 +88,8 @@ final class LoanStore: ObservableObject {
         )
     }
 
-    func delete(at offsets: IndexSet) {
-        loans.remove(atOffsets: offsets)
+    func delete(_ loan: Loan) {
+        loans.removeAll { $0.id == loan.id }
     }
 
     private func save() {

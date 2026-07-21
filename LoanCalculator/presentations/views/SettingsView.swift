@@ -14,15 +14,12 @@ struct SettingsView: View {
     private let lang = "English"
 
     var body: some View {
-        ZStack {
-            Palette.background.ignoresSafeArea()
+        NavigationStack {
+            ZStack {
+                Palette.background.ignoresSafeArea()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text("Settings")
-                        .font(.system(size: 28, weight: .bold))
-                        .foregroundStyle(Palette.textPrimary)
-
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
 //                    profileCard
 
                     SettingsSection(title: "Preferences") {
@@ -56,11 +53,13 @@ struct SettingsView: View {
                         InfoSettingRow(icon: "star.fill", iconColor: Palette.categoryGold,
                                        label: "Rate the App", value: "")
                     }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    .padding(.bottom, 16)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 32)
-                .padding(.bottom, 16)
             }
+            .navigationTitle(AppTab.settings.navigationTitle)
         }
     }
 

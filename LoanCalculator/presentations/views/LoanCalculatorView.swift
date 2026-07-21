@@ -26,56 +26,57 @@ struct LoanCalculatorView: View {
     @FocusState private var focusedField: CalcField?
 
     var body: some View {
-        ZStack {
-            Palette.background.ignoresSafeArea()
+        NavigationStack {
+            ZStack {
+                Palette.background.ignoresSafeArea()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    header
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        inputCard
 
-                    inputCard
+                        calculateButton
 
-                    calculateButton
-
-                    if let result {
-                        monthlyHighlight(result)
-                        summaryCard(result)
-                        saveButton
-                    } else if showError {
-                        errorCard
+                        if let result {
+                            monthlyHighlight(result)
+                            summaryCard(result)
+                            saveButton
+                        } else if showError {
+                            errorCard
+                        }
                     }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    .padding(.bottom, 16)
+                    // Tapping empty space (gaps, background) dismisses the keyboard.
+                    // Text fields and buttons handle their own taps and take priority.
+                    .contentShape(Rectangle())
+                    .onTapGesture { focusedField = nil }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 32)
-                .padding(.bottom, 16)
-                // Tapping empty space (gaps, background) dismisses the keyboard.
-                // Text fields and buttons handle their own taps and take priority.
-                .contentShape(Rectangle())
-                .onTapGesture { focusedField = nil }
-            }
-            .scrollDismissesKeyboard(.interactively)
+                .scrollDismissesKeyboard(.interactively)
 
-            if showSavedToast {
-                VStack {
-                    Spacer()
-                    Text("Saved to My Loans")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 12)
-                        .background(Palette.categoryGreen)
-                        .clipShape(Capsule())
-                        .padding(.bottom, 24)
+                if showSavedToast {
+                    VStack {
+                        Spacer()
+                        Text("Saved to My Loans")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 12)
+                            .background(Palette.categoryGreen)
+                            .clipShape(Capsule())
+                            .padding(.bottom, 24)
+                    }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-        }
-        .alert("Save Loan", isPresented: $showSaveDialog) {
-            TextField("Loan name", text: $saveName)
-            Button("Cancel", role: .cancel) { }
-            Button("Save") { saveLoan() }
-        } message: {
-            Text("Give this loan a name to add it to My Loans.")
+            .navigationTitle(AppTab.calculator.navigationTitle)
+            .alert("Save Loan", isPresented: $showSaveDialog) {
+                TextField("Loan name", text: $saveName)
+                Button("Cancel", role: .cancel) { }
+                Button("Save") { saveLoan() }
+            } message: {
+                Text("Give this loan a name to add it to My Loans.")
+            }
         }
     }
 
@@ -104,21 +105,21 @@ struct LoanCalculatorView: View {
             let years = Int(loanTermYears)
         else { return }
         store.add(name: saveName, amount: amount, rate: rate, years: years, type: repaymentType)
+
+        // Reset the form so the next loan starts fresh.
+        focusedField = nil
+        loanAmount = ""
+        interestRate = ""
+        loanTermYears = ""
+        saveName = ""
+        showError = false
+        withAnimation { result = nil }
+
         withAnimation { showSavedToast = true }
         Task {
             try? await Task.sleep(for: .seconds(1.6))
             withAnimation { showSavedToast = false }
         }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Loan Calculator")
-                .font(.system(size: 28, weight: .bold))
-                .foregroundStyle(Palette.textPrimary)
-        
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var inputCard: some View {
@@ -250,8 +251,10 @@ private struct LoanRepaymentType: View {
                     Image(systemName: "questionmark.circle")
                         .font(.system(size: 15))
                         .foregroundStyle(Palette.accent)
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
                 }
-                .frame(width: 20, height: 20)
+                .buttonStyle(.plain)
             }
             HStack(spacing: 4) {
                 ForEach(RepaymentType.allCases) { option in
@@ -278,7 +281,7 @@ private struct LoanRepaymentType: View {
         }
         .sheet(isPresented: $showInfo) {
             RepaymentTypeInfoSheet()
-                .presentationDetents([.height(380)])
+                .presentationDetents([.height(400)])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Palette.background)
         }
@@ -306,6 +309,8 @@ private struct RepaymentInfoCard: View {
             Text(type.question)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Palette.textPrimary)
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
             HStack(spacing: 8) {
                 Capsule()
                     .fill(Palette.accent)
@@ -313,13 +318,16 @@ private struct RepaymentInfoCard: View {
                 Text(type.headline)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Palette.textPrimary)
-            }
+            }.padding(.horizontal, 20)
             Text(type.detail)
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.textSecondary)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 10)
         }
         .background(Palette.card)
         .clipShape(RoundedRectangle(cornerRadius: 12))
+
     }
 }
 
